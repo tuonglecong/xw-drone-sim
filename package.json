@@ -1,0 +1,16 @@
+{
+  "name": "xw-drone-sim",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "XW-Drone ESP32 3D Hardware Inspector & Flight Simulator",
+  "scripts": {
+    "dev": "vite --port 5173 --host",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "three": "^0.175.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}

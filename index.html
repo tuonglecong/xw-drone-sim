@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>XW-Drone — Mô Hình 3D &amp; Linh Kiện PCB</title>
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body class="mode-inspect">
+  <div id="app" class="mode-inspect">
+    <!-- Main Workspace (Full Screen 3D Viewport) -->
+    <div class="workspace">
+      <!-- Left Drawer (Component List & Soldering Checklist) -->
+      <aside class="sidebar left-sidebar cad-drawer cad-left cad-collapsed" id="left-sidebar-inspect">
+        <div class="cad-drawer-head">
+          <div class="sidebar-tabs">
+            <button class="stab active" data-tab="parts">📦 Linh kiện</button>
+            <button class="stab" data-tab="checklist">✅ Tiến độ hàn</button>
+          </div>
+          <button class="drawer-close-btn" id="btn-close-inspect-left" title="Thu gọn bảng">✕</button>
+        </div>
+
+        <div class="stab-content active" id="tab-parts">
+          <div class="search-box">
+            <input type="text" id="part-search" placeholder="Tìm linh kiện, chân GPIO (vd: Q4, GPIO14, MPU)..." />
+          </div>
+          <div class="component-list" id="component-list"></div>
+        </div>
+
+        <div class="stab-content" id="tab-checklist">
+          <div class="checklist-header">
+            <div class="progress-text">
+              <span>Tiến độ hàn mạch</span>
+              <strong id="checklist-progress-label">0 / 8 bước</strong>
+            </div>
+            <div class="progress-bar">
+              <div class="progress-fill" id="checklist-progress-fill" style="width: 0%"></div>
+            </div>
+            <p class="hint">Bấm vào từng bước để phóng to 3D đúng vị trí cần hàn!</p>
+          </div>
+          <div class="checklist-items" id="checklist-items"></div>
+        </div>
+      </aside>
+
+      <!-- Center 3D Viewport -->
+      <main class="viewport-wrap">
+        <div id="canvas-container"></div>
+        <svg id="callout-svg" class="callout-svg hidden"></svg>
+        <div id="callout-layer" class="callout-layer hidden"></div>
+
+        <!-- Hover Tooltip -->
+        <div id="hover-tooltip" class="hover-tooltip hidden"></div>
+
+        <!-- GLB Loading Badge -->
+        <div id="glb-loading-badge" class="glb-loading-badge">⏳ Đang nạp mô hình CAD 3D (xw_drone.glb)...</div>
+
+        <!-- Left Stacked Main Navigation (3D / Sơ đồ đi dây / Code Drone) -->
+        <nav id="main-nav-stack" class="main-nav-stack" aria-label="Chế độ xem">
+          <button type="button" class="nav-mode-btn active" data-view="3d">🚁 Mô hình 3D</button>
+          <button type="button" class="nav-mode-btn" data-view="schematic">📐 Sơ đồ đi dây</button>
+          <button type="button" class="nav-mode-btn" data-view="code">💻 Code Drone</button>
+        </nav>
+
+        <!-- Compact Icon-Only Floating Bar (3D Mode) -->
+        <div id="overlays-inspect">
+          <div class="mini-fab-bar">
+            <button class="fab-icon-btn" id="btn-toggle-inspect-left" title="Danh sách linh kiện">📦</button>
+            <button class="fab-icon-btn" id="btn-explode-step" title="Tách lớp (hoặc nhấp đúp vùng trống)">🧩</button>
+            <button class="fab-icon-btn" id="btn-xray-mode" title="Làm mờ vỏ &amp; ESP32 để soi linh kiện bên trong (X)">👻</button>
+            <button class="fab-icon-btn active" id="btn-trace-style" title="Đổi màu đường mạch PCB">⚡</button>
+            <button class="fab-icon-btn" id="btn-reset-view" title="Đặt lại góc nhìn (R)">↺</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- Dedicated View 2: Sơ đồ đi dây (Schematic XW_Z1_V2.0) -->
+      <section id="view-schematic" class="subview-panel hidden" aria-label="Sơ đồ đi dây XW_Z1_V2.0">
+        <header class="subview-header">
+          <div class="sv-title-wrap">
+            <h2>📐 Sơ đồ nguyên lý &amp; Đi dây chuẩn <code>XW_Z1_V2.0</code></h2>
+            <span class="sv-badge">EasyEDA / JLCPCB EDA · 2026-06-26</span>
+          </div>
+          <div class="sv-actions">
+            <button type="button" class="sv-btn" id="btn-sch-zoom-out" title="Thu nhỏ">−</button>
+            <span id="sch-zoom-label" class="sv-zoom-lbl">100%</span>
+            <button type="button" class="sv-btn" id="btn-sch-zoom-in" title="Phóng to">+</button>
+            <button type="button" class="sv-btn" id="btn-sch-fit">Vừa khung</button>
+            <a class="sv-btn" href="/SCH_XW_Z1_V2.0.pdf" target="_blank" rel="noopener">📄 Mở PDF gốc</a>
+            <button type="button" class="sv-btn sv-btn-primary" id="btn-sch-to-code">💻 Xem Full Code Drone ↓</button>
+          </div>
+        </header>
+
+        <div class="sch-focus-bar" id="sch-focus-bar">
+          <button type="button" class="sch-chip active" data-block="all">Tổng thể</button>
+          <button type="button" class="sch-chip" data-block="BOARD1">ESP32 &amp; H1/H2</button>
+          <button type="button" class="sch-chip" data-block="MPU1">MPU6500 (SPI)</button>
+          <button type="button" class="sch-chip" data-block="H3">SBUS H3 (D4/VBAT)</button>
+          <button type="button" class="sch-chip" data-block="U1">Nguồn 3.3V &amp; Pin U2</button>
+          <button type="button" class="sch-chip" data-block="VDIV">Đo pin ADC_1</button>
+          <button type="button" class="sch-chip" data-block="Q4">Kênh LF (Q4/U6/U10)</button>
+          <button type="button" class="sch-chip" data-block="Q1">Kênh RF (Q1/U3/U7)</button>
+          <button type="button" class="sch-chip" data-block="Q3">Kênh LR (Q3/U5/U9 5V)</button>
+          <button type="button" class="sch-chip" data-block="Q2">Kênh RR (Q2/U4/U8)</button>
+        </div>
+
+        <div class="sch-stage" id="sch-stage">
+          <div class="sch-canvas" id="sch-canvas">
+            <iframe id="sch-img" src="/SCH_XW_Z1_V2.0.pdf#toolbar=0&amp;navpanes=0&amp;view=Fit" style="width:1600px;height:1130px;border:none;background:#fff;" title="Sơ đồ đi dây XW_Z1_V2.0"></iframe>
+            <div class="sch-vi-mask" style="left:510px;top:375px;width:130px;height:24px;">ESP32 DevKit</div>
+            <div class="sch-vi-mask" style="left:445px;top:555px;width:125px;height:16px;font-size:10px;">IC on ap LDO</div>
+            <div class="sch-vi-mask" style="left:285px;top:738px;width:90px;height:16px;font-size:10px;">Cong cam pin</div>
+            <div class="sch-vi-mask" style="left:515px;top:730px;width:95px;height:16px;font-size:10px;">Ngo ra 3.3V</div>
+            <div class="sch-vi-mask" style="left:635px;top:760px;width:120px;height:20px;font-size:12px;">Mach on ap nguon</div>
+            <div class="sch-vi-mask" style="left:960px;top:210px;width:115px;height:15px;font-size:10px;">Dong co 8520-LF</div>
+            <div class="sch-vi-mask" style="left:1295px;top:210px;width:115px;height:15px;font-size:10px;">Dong co 8520-RF</div>
+            <div class="sch-vi-mask" style="left:960px;top:452px;width:115px;height:15px;font-size:10px;">Dong co 8520-LR</div>
+            <div class="sch-vi-mask" style="left:1295px;top:452px;width:115px;height:15px;font-size:10px;">Dong co 8520-RR</div>
+            <div class="sch-vi-mask" style="left:730px;top:755px;width:155px;height:32px;"></div>
+            <div id="sch-highlight" class="sch-highlight hidden">
+              <button type="button" id="btn-sch-inspect-3d" class="sch-3d-pill">🔍 Soi khối này trên Drone 3D →</button>
+            </div>
+          </div>
+        </div>
+
+        <footer class="sch-audit-bar">
+          <span>✅ <strong>Đã đối chiếu 3D:</strong> PWM (GPIO14/15/12/13), SPI (18/19/23/5), ADC (GPIO36 10K/33K), LDO 3.3V, 4 LED báo kênh (LED2–5) &amp; 4 cổng ESC (U7–U10).</span>
+          <span class="sch-warn">⚠️ <strong>Lưu ý:</strong> H3 Pin 1 = <b>GPIO4</b> (code mặc định RX=16, đổi <code>RC_RX_PIN=4</code> nếu dùng), H3 Pin 2 = <b>VBAT</b>; U9 Pin 2 = <b>BEC +5V → VIN</b>.</span>
+        </footer>
+      </section>
+
+      <!-- Dedicated View 3: Full Code Drone (XW-Drone Firmware) -->
+      <section id="view-code" class="subview-panel hidden" aria-label="Full Code Firmware XW-Drone">
+        <aside class="code-sidebar">
+          <div class="code-sidebar-head">
+            <h3>💻 Mã nguồn XW-Drone</h3>
+            <span id="code-stats-badge" class="sv-badge">25 files</span>
+          </div>
+          <div class="search-box">
+            <input type="text" id="code-search" placeholder="Tìm file, hàm, GPIO, PID..." />
+          </div>
+          <div class="code-all-wrap">
+            <button type="button" id="btn-code-all" class="code-all-btn">📚 Xem gộp Full 25 file (All-in-One)</button>
+          </div>
+          <div class="code-file-list" id="code-file-list"></div>
+        </aside>
+
+        <div class="code-main">
+          <header class="subview-header code-toolbar">
+            <div class="sv-title-wrap">
+              <h2 id="code-active-title">XW-Drone.ino</h2>
+              <span id="code-active-meta" class="sv-badge">0 dòng</span>
+            </div>
+            <div class="sv-actions">
+              <button type="button" class="sv-btn" id="btn-copy-code">📋 Sao chép code</button>
+              <button type="button" class="sv-btn" id="btn-code-to-sch">📐 Về Sơ đồ đi dây ↑</button>
+            </div>
+          </header>
+          <p id="code-active-desc" class="code-desc-bar">Đang nạp mã nguồn firmware XW-Drone...</p>
+          <div class="fw-code-scroll">
+            <pre class="fw-code-pre"><code id="fw-code-content"></code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Drawer (Component Detail & Pinout) -->
+      <aside class="sidebar right-sidebar cad-drawer cad-right cad-collapsed" id="right-sidebar-inspect">
+        <div class="cad-drawer-top-bar">
+          <span class="cad-drawer-title">📋 Chi tiết linh kiện &amp; Hàn</span>
+          <button class="drawer-close-btn" id="btn-close-inspect-right" title="Thu gọn bảng &amp; hiện toàn bộ">✕</button>
+        </div>
+
+        <div class="inspector-empty" id="inspector-empty">
+          <div class="empty-icon">🔍</div>
+          <h3>Chọn một linh kiện trên mạch 3D</h3>
+          <p>Bấm trực tiếp vào bất kỳ chip, MOSFET, diode, tụ, điện trở hay motor nào để:</p>
+          <ul>
+            <li>Làm nổi bật linh kiện đó và làm mờ các linh kiện còn lại</li>
+            <li>Xem đường mạch đồng phát sáng nối tới ESP32</li>
+            <li>Đọc sơ đồ chân &amp; lưu ý chiều phân cực khi hàn</li>
+          </ul>
+          <div class="quick-picks">
+            <p class="qp-title">Gợi ý xem nhanh:</p>
+            <button class="qp-btn" data-select="BOARD1">ESP32-DEVKITV1</button>
+            <button class="qp-btn" data-select="MPU1">Cảm biến MPU6500</button>
+            <button class="qp-btn" data-select="Q4">MOSFET Q4 (FL)</button>
+            <button class="qp-btn" data-select="U1">LDO ME6118A33PG</button>
+            <button class="qp-btn" data-select="VDIV">Cầu chia áp VBAT</button>
+          </div>
+        </div>
+
+        <div class="inspector-detail hidden" id="inspector-detail">
+          <div class="detail-header">
+            <div>
+              <span class="ref-tag" id="det-ref">Q4</span>
+              <span class="pkg-tag" id="det-pkg">SOT-23</span>
+            </div>
+            <div class="detail-header-actions">
+              <button class="zoom-btn" id="btn-focus-selected" title="Phóng sát">🎯</button>
+              <button class="clear-sel-btn" id="btn-clear-selection" title="Hiện lại toàn bộ">👁️</button>
+            </div>
+          </div>
+          <h2 id="det-name">MOSFET N-Channel AO3416</h2>
+          <p class="det-role" id="det-role"></p>
+          <div class="detail-section">
+            <h4>🔌 Sơ đồ chân &amp; Kết nối (Pinout)</h4>
+            <table class="pin-table">
+              <thead><tr><th>Chân</th><th>Tín hiệu</th><th>Nối tới</th></tr></thead>
+              <tbody id="det-pins"></tbody>
+            </table>
+          </div>
+          <div class="detail-section warning-box">
+            <h4>🔥 Lưu ý quan trọng khi hàn</h4>
+            <ul id="det-solder-tips"></ul>
+          </div>
+          <div class="detail-section">
+            <h4>💻 Liên kết trong code XW-Drone</h4>
+            <div class="code-box" id="det-code"></div>
+            <button type="button" class="qp-btn det-full-code-btn" id="btn-open-full-code">💻 Xem toàn bộ file này trong Code Drone →</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
