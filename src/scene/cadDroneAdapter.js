@@ -93,7 +93,7 @@ export function buildCadInspectorScene(onReady = () => {}, onError = () => {}) {
   // Load exact B-Rep CAD model (/xw_drone.glb) and scale 1000x (metres -> mm)
   const loader = new GLTFLoader();
   loader.load(
-    '/xw_drone.glb',
+    `${import.meta.env.BASE_URL}xw_drone.glb`,
     (gltf) => {
       const model = gltf.scene;
       model.scale.setScalar(1000);

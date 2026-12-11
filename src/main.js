@@ -970,7 +970,7 @@ function renderFirmwareSidebar(filter = '') {
 async function ensureFirmwareLoaded() {
   if (firmwareData) return firmwareData;
   if (!firmwareLoadPromise) {
-    firmwareLoadPromise = fetch('/firmware_bundle.json')
+    firmwareLoadPromise = fetch(`${import.meta.env.BASE_URL}firmware_bundle.json`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         return res.json();
